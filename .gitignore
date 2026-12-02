@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 target/
+
+# artefatos de teste da extensao
+edge_prof*/
+edge*.log
+ext020/
+resultados_1000*.json
