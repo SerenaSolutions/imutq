@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publica a extensao na Microsoft Edge Add-ons quando a versao do manifest muda.
+#
+# POR QUE A TRAVA DE VERSAO: cada envio entra na fila de certificacao da Microsoft
+# e reinicia a revisao. Publicar a cada merge transforma a loja em ruido. Aqui so
+# dispara quando extension/manifest.json muda de versao em relacao ao commit anterior.
+name: Publicar na Edge Add-ons
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - extension/**
+      - .github/workflows/publicar-edge.yml
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Digite FORCAR para publicar mesmo sem mudanca de versao'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-publish
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    name: Detectar mudanca de versao
+    runs-on: ubuntu-latest
+    outputs:
+      nova: ${{ steps.v.outputs.nova }}
+      mudou: ${{ steps.v.outputs.mudou }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: v
+        run: |
+          NOVA=$(python3 -c "import json;print(json.load(open('extension/manifest.json'))['version'])")
+          ANTES=$(git show HEAD^:extension/manifest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['version'])" 2>/dev/null || echo "")
+          echo "versao anterior: ${ANTES:-<sem commit anterior>}"
+          echo "versao nova    : $NOVA"
+          echo "nova=$NOVA" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.forcar }}" = "FORCAR" ] || { [ -n "$NOVA" ] && [ "$NOVA" != "$ANTES" ]; }; then
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Recusar se a versao ja esta na loja
+        run: |
+          echo "Confira no Partner Center se a versao ${{ steps.v.outputs.nova }} ja foi aprovada antes de seguir."
+          echo "### Edge Add-ons: versao ${{ steps.v.outputs.nova }}" >> "$GITHUB_STEP_SUMMARY"
+
+  publicar:
+    name: Empacotar e publicar
+    needs: versao
+    if: needs.versao.outputs.mudou == 'true'
+    runs-on: ubuntu-latest
+    environment: edge-release
+    env:
+      API: https://api.addons.microsoftedge.microsoft.com/v1
+      PROD: ${{ secrets.EDGE_PRODUCT_ID }}
+      KEY: ${{ secrets.EDGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Empacotar a extensao
+        run: |
+          cd extension
+          zip -qr ../edge.zip . -x '*.zip'
+          cd ..
+          ls -lh edge.zip
+          echo "sha3: $(python3 -c "import hashlib;print(hashlib.sha3_256(open('edge.zip','rb').read()).hexdigest())")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir pacote de rascunho
+        id: up
+        run: |
+          H=$(mktemp)
+          CODE=$(curl -s -D "$H" -o /tmp/up.json -w "%{http_code}" -X POST \
+            -H "Authorization: ApiKey $KEY" \
+            -H "Content-Type: application/zip" \
+            --data-binary @edge.zip \
+            "$API/products/$PROD/submissions/draft/package")
+          echo "HTTP $CODE"
+          if [ "$CODE" != "202" ]; then cat /tmp/up.json; exit 1; fi
+          LOC=$(grep -i '^location:' "$H" | tr -d '\r' | awk '{print $2}')
+          echo "op=${LOC##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar processamento do pacote
+        run: |
+          for i in $(seq 1 60); do
+            S=$(curl -s -H "Authorization: ApiKey $KEY" \
+              "$API/products/$PROD/submissions/draft/package/operations/${{ steps.up.outputs.op }}" | python3 -c "import json,sys;print(json.load(sys.stdin).get('status',''))")
+            echo "status do pacote: $S"
+            case "$S" in
+              Succeeded) exit 0 ;;
+              Failed) echo "::error::A Microsoft recusou o pacote."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Tempo esgotado esperando o pacote."; exit 1
+
+      - name: Publicar
+        id: pub
+        run: |
+          SUB=$(curl -s -H "Authorization: ApiKey $KEY" "$API/products/$PROD/submissions/draft" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))")
+          echo "submissao: $SUB"
+          H=$(mktemp)
+          CODE=$(curl -s -D "$H" -o /tmp/pub.json -w "%{http_code}" -X POST \
+            -H "Authorization: ApiKey $KEY" \
+            "$API/products/$PROD/submissions/$SUB/publish")
+          echo "HTTP $CODE"
+          if [ "$CODE" != "202" ]; then cat /tmp/pub.json; exit 1; fi
+          LOC=$(grep -i '^location:' "$H" | tr -d '\r' | awk '{print $2}')
+          echo "op=${LOC##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Acompanhar certificacao
+        run: |
+          for i in $(seq 1 120); do
+            S=$(curl -s -H "Authorization: ApiKey $KEY" \
+              "$API/products/$PROD/submissions/operations/${{ steps.pub.outputs.op }}" | python3 -c "import json,sys;print(json.load(sys.stdin).get('status',''))")
+            echo "certificacao: $S"
+            case "$S" in
+              Succeeded) echo "### Publicado na Edge Add-ons: versao ${{ needs.versao.outputs.nova }}" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              Failed) echo "::error::Certificacao recusada. Veja o Partner Center."; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::warning::Certificacao ainda em andamento. Ela continua no Partner Center."
