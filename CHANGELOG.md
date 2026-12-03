@@ -1,3 +1,17 @@
+## [extensão 0.2.1] - 2026-12-02
+
+### Corrigido
+- Linha de assinatura mentia em recibo inválido: mostrava "wasm indisponivel" quando o verificador nem era chamado. Agora mostra "nao verificada (conteudo invalido)".
+- Assinatura ausente era rotulada como "ASSINATURA INVALIDA". Agora é "AUSENTE". Quatro estados distintos: CONFIRMADA, INVALIDA, AUSENTE, nao verificada.
+- Campos do recibo entravam no DOM sem escape, por `insertAdjacentHTML`. Injeção de `img`, `svg` e `b` era possível e só a CSP impedia execução. Agora todo valor é escapado antes de renderizar.
+- Acessibilidade: adicionados `label` associado à textarea, `aria-live="polite"` no resultado, `document.title`, foco inicial no campo e botão com `type="button"`.
+- Botão desabilita durante a verificação, o resultado anterior é limpo a cada clique e a mensagem de JSON inválido passou a ser legível.
+
+### Verificado
+- Bateria de 1000 casos na interface real do popup, em Microsoft Edge 142.0.3595.94: 1000/1000 corretos, p50 21,9 ms, p95 26,7 ms, zero exceção não tratada.
+- Zero regressão de veredito contra a 0.2.0 nos mesmos 1000 casos.
+- Injeção de markup: 0 elementos injetados, 0 handler executado.
+
 ## [0.7.0] - 2026-11-15
 
 ### Adicionado
