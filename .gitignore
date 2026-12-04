@@ -9,3 +9,7 @@ edge_prof*/
 edge*.log
 ext020/
 resultados_1000*.json
+
+# artefato de build: nao versionar pacote da loja
+extension-*.zip
+edge.zip

@@ -1,16 +1,27 @@
-## [extensão 0.2.1] - 2026-12-02
+## [0.2.1] - 2026-12-02
 
 ### Corrigido
-- Linha de assinatura mentia em recibo inválido: mostrava "wasm indisponivel" quando o verificador nem era chamado. Agora mostra "nao verificada (conteudo invalido)".
-- Assinatura ausente era rotulada como "ASSINATURA INVALIDA". Agora é "AUSENTE". Quatro estados distintos: CONFIRMADA, INVALIDA, AUSENTE, nao verificada.
-- Campos do recibo entravam no DOM sem escape, por `insertAdjacentHTML`. Injeção de `img`, `svg` e `b` era possível e só a CSP impedia execução. Agora todo valor é escapado antes de renderizar.
-- Acessibilidade: adicionados `label` associado à textarea, `aria-live="polite"` no resultado, `document.title`, foco inicial no campo e botão com `type="button"`.
-- Botão desabilita durante a verificação, o resultado anterior é limpo a cada clique e a mensagem de JSON inválido passou a ser legível.
+- Linha de assinatura mentia em recibo invalido: mostrava "wasm indisponivel" quando o verificador nem era chamado. Agora mostra "nao verificada (conteudo invalido)".
+- Assinatura ausente era rotulada como "ASSINATURA INVALIDA". Agora e "AUSENTE". Quatro estados distintos: CONFIRMADA, INVALIDA, AUSENTE, nao verificada.
+- Campos do recibo entravam no DOM sem escape, por `insertAdjacentHTML`. Injecao de `img`, `svg` e `b` era possivel e so a CSP impedia execucao. Agora todo valor e escapado antes de renderizar.
+- Acessibilidade: `label` associado a textarea, `aria-live="polite"` no resultado, `document.title`, foco inicial no campo e botao com `type="button"`.
+- Botao desabilita durante a verificacao, o resultado anterior e limpo a cada clique e a mensagem de JSON invalido passou a ser legivel.
+
+### Adicionado
+- Leitura da data da ultima verificacao no `chrome.storage.local`, exibida no rodape. Antes a permissao `storage` era usada so na escrita.
+- Rotulos, dica do campo, legenda de veredito e mensagem de integridade localizados em ingles e portugues, por `navigator.language`.
+- Legenda dos vereditos: 1, 0 e REFUSED explicados em uma linha.
+- Resumo de lote: "N recibos — X integros" quando mais de um recibo e colado.
+- Rodape com versao visivel e link para a politica de privacidade.
+- Icones 16, 32 e 48 no manifest, alem do 128.
 
 ### Verificado
-- Bateria de 1000 casos na interface real do popup, em Microsoft Edge 142.0.3595.94: 1000/1000 corretos, p50 21,9 ms, p95 26,7 ms, zero exceção não tratada.
-- Zero regressão de veredito contra a 0.2.0 nos mesmos 1000 casos.
-- Injeção de markup: 0 elementos injetados, 0 handler executado.
+- Bateria de 1000 casos na interface real do popup, em Microsoft Edge 142.0.3595.94: 1000/1000 corretos, p50 21,9 ms, p95 26,7 ms, zero excecao nao tratada.
+- Zero regressao de veredito contra a 0.2.0 nos mesmos 1000 casos.
+- Injecao de markup: 0 elementos injetados, 0 handler executado.
+
+### Estado
+- Pacote de loja nao versionado no git: `extension-*.zip` esta no `.gitignore`. O zip vai no anexo da submissao.
 
 ## [0.7.0] - 2026-11-15
 
